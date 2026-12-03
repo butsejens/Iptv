@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,6 +84,7 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GetApp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
@@ -364,6 +366,28 @@ fun HeroContentSection(
                                 focusRequester = randomEpisodeFocusRequester,
                                 onFocused = onHeroActionFocused
                             )
+                        }
+
+                        // Episode order (DVD, production…): which numbers a source search uses.
+                        val episodeOrderKey = remember(meta.id, meta.imdbId, meta.apiType) { episodeOrderKey(meta) }
+                        if (episodeOrderKey != null) {
+                            val chosenOrders by com.nuvio.tv.core.episodeorder.EpisodeOrders
+                                .chosen(LocalContext.current).collectAsState()
+                            val chosenOrder = chosenOrders[episodeOrderKey]
+                            var showEpisodeOrderDialog by remember(episodeOrderKey) { mutableStateOf(false) }
+                            ActionIconButton(
+                                icon = Icons.Default.FormatListNumbered,
+                                contentDescription = chosenOrder?.let { stringResource(R.string.episode_order_current, it.name) }
+                                    ?: stringResource(R.string.episode_order_title),
+                                onClick = { showEpisodeOrderDialog = true },
+                                selected = chosenOrder != null,
+                                selectedContainerColor = Color.White,
+                                selectedContentColor = Color.Black,
+                                onFocused = onHeroActionFocused
+                            )
+                            if (showEpisodeOrderDialog) {
+                                EpisodeOrderDialog(episodeOrderKey, onDismiss = { showEpisodeOrderDialog = false })
+                            }
                         }
                     }
 

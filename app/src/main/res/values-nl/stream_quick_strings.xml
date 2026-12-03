@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_quick_best">★ Beste keuze</string>
+    <string name="stream_quick_filter_uhd">4K</string>
+    <string name="stream_quick_filter_full_hd">1080p</string>
+    <string name="stream_quick_filter_hdr">HDR / DV</string>
+    <string name="stream_quick_filter_dutch_audio">NL-audio</string>
+    <string name="stream_quick_filter_dutch_subs">NL-ondertitels</string>
+    <string name="stream_quick_filter_cached">In cache</string>
+    <string name="stream_quick_filter_none">Geen bronnen met deze filters.</string>
+</resources>

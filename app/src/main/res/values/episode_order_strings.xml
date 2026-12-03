@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="episode_order_title">Episode order</string>
+    <string name="episode_order_subtitle">Sources are searched with the numbers of this order. Watched status and progress stay on the original episodes.</string>
+    <string name="episode_order_current">Episode order: %1$s</string>
+    <string name="episode_order_default">Default (aired)</string>
+    <string name="episode_order_loading">Looking up orders…</string>
+    <string name="episode_order_none">TMDB has no other orders for this series.</string>
+    <string name="episode_order_failed">That order could not be loaded. Try again later.</string>
+    <string name="episode_order_count">%1$d episodes</string>
+</resources>

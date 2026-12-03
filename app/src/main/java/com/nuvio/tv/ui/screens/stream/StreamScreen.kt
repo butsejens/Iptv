@@ -159,6 +159,19 @@ fun StreamScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     var focusedStreamIndex by rememberSaveable { mutableStateOf(0) }
+    // Quick filters (4K, NL-audio, In cache…), kept as names so they survive a trip to the player.
+    var quickFilterNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val offeredQuickFilters = remember(uiState.filteredStreams) {
+        com.nuvio.tv.core.streams.StreamQuickPick.availableFilters(uiState.filteredStreams)
+    }
+    val activeQuickFilters = remember(quickFilterNames, offeredQuickFilters) {
+        offeredQuickFilters.filter { it.name in quickFilterNames }.toSet()
+    }
+    val shownStreams = remember(uiState.filteredStreams, activeQuickFilters) {
+        com.nuvio.tv.core.streams.StreamQuickPick.bestFirst(
+            com.nuvio.tv.core.streams.StreamQuickPick.filter(uiState.filteredStreams, activeQuickFilters)
+        )
+    }
     var restoreFocusedStream by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreOnResume by rememberSaveable { mutableStateOf(false) }
     var showPlayerChoiceDialog by remember { mutableStateOf(false) }
@@ -506,7 +519,13 @@ fun StreamScreen(
                     isLoading = uiState.isLoading,
                     resumeText = resumeText,
                     error = uiState.error,
-                    streams = uiState.filteredStreams,
+                    streams = shownStreams,
+                    quickFilters = offeredQuickFilters,
+                    activeQuickFilters = activeQuickFilters,
+                    onToggleQuickFilter = { filter ->
+                        quickFilterNames = if (filter.name in quickFilterNames) quickFilterNames - filter.name
+                        else quickFilterNames + filter.name
+                    },
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
@@ -533,7 +552,7 @@ fun StreamScreen(
                         }
                     },
                     onStreamSelected = { stream ->
-                        val currentIndex = uiState.filteredStreams.indexOfFirst {
+                        val currentIndex = shownStreams.indexOfFirst {
                             it.url == stream.url &&
                                 it.infoHash == stream.infoHash &&
                                 it.ytId == stream.ytId &&
@@ -826,6 +845,9 @@ private fun RightStreamSection(
     resumeText: String?,
     error: String?,
     streams: List<Stream>,
+    quickFilters: List<com.nuvio.tv.core.streams.StreamQuickFilter>,
+    activeQuickFilters: Set<com.nuvio.tv.core.streams.StreamQuickFilter>,
+    onToggleQuickFilter: (com.nuvio.tv.core.streams.StreamQuickFilter) -> Unit,
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
@@ -924,7 +946,14 @@ private fun RightStreamSection(
         }
         trackedFirstStreamKey = firstStreamKey
     }
+    val quickFilterFocusRequester = remember { FocusRequester() }
+    val showQuickFilters = !isLoading && quickFilters.isNotEmpty()
     fun requestChipFocus(index: Int) {
+        // Up from the first result lands on the quick filters, the row right above it.
+        if (showQuickFilters && runCatching { quickFilterFocusRequester.requestFocus() }.isSuccess) {
+            userMovedFromFirstResult = true
+            return
+        }
         if (index !in chipFocusRequesters.indices) return
         userMovedFromFirstResult = true
         focusJob?.cancel()
@@ -1020,6 +1049,16 @@ private fun RightStreamSection(
                     }
                 }
 
+                if (showQuickFilters) {
+                    StreamQuickFilterRow(
+                        filters = quickFilters,
+                        active = activeQuickFilters,
+                        onToggle = onToggleQuickFilter,
+                        firstChipFocusRequester = quickFilterFocusRequester,
+                        modifier = Modifier.padding(bottom = NuvioTheme.spacing.sm)
+                    )
+                }
+
                 // Streams / loading / error / empty
                 Box(
                     modifier = Modifier
@@ -1035,6 +1074,13 @@ private fun RightStreamSection(
                             ErrorState(
                                 message = error,
                                 onRetry = onRetry
+                            )
+                        }
+                        sharedStream == null && streams.isEmpty() && activeQuickFilters.isNotEmpty() -> {
+                            Text(
+                                text = stringResource(R.string.stream_quick_filter_none),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = NuvioTheme.colors.TextSecondary
                             )
                         }
                         sharedStream == null && streams.isEmpty() -> {
@@ -1065,7 +1111,8 @@ private fun RightStreamSection(
                                 },
                                 onFocusedStreamKeyChanged = { focusedStreamKeyInList = it },
                                 onFocusChanged = { listHasFocus = it },
-                                onExpandStreams = onExpandStreams
+                                onExpandStreams = onExpandStreams,
+                                markBestFirst = streams.size > 1
                             )
                         }
                     }
@@ -1190,7 +1237,8 @@ private fun StreamsList(
     onUserNavigatedFromFirstResult: () -> Unit = {},
     onFocusedStreamKeyChanged: (String?) -> Unit = {},
     onFocusChanged: (Boolean) -> Unit = {},
-    onExpandStreams: () -> Unit = {}
+    onExpandStreams: () -> Unit = {},
+    markBestFirst: Boolean = false
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
@@ -1215,6 +1263,7 @@ private fun StreamsList(
     val sharedFocusRequester = remember { FocusRequester() }
     var sharedCardHasFocus by remember { mutableStateOf(false) }
     val partySourceLabel = stringResource(R.string.party_source)
+    val bestLabel = stringResource(R.string.stream_quick_best)
 
     var focusedStreamKey by remember { mutableStateOf<String?>(null) }
     val prevStreamKeysRef = remember { mutableStateOf(streamKeys) }
@@ -1387,7 +1436,11 @@ private fun StreamsList(
                     showAddonLogo = showAddonLogo,
                     badgePlacement = badgePlacement,
                     reserveBadgeSpace = hasBadgeRules && stream.badges.isEmpty(),
-                    label = partySourceLabel.takeIf { isPartySource },
+                    label = when {
+                        isPartySource -> partySourceLabel
+                        index == 0 && markBestFirst -> bestLabel
+                        else -> null
+                    },
                     onClick = { onStreamSelected(stream) },
                     focusRequester = when {
                         shouldRestoreFocusedStream && index == focusedStreamIndex.coerceIn(0, (streams.lastIndex).coerceAtLeast(0)) -> restoreFocusRequester
@@ -1447,6 +1500,8 @@ private fun StreamCard(
     val unknownStreamLabel = stringResource(R.string.stream_unknown)
     val streamName = remember(stream, unknownStreamLabel) { stream.getDisplayNameOrNull() ?: unknownStreamLabel }
     val streamDescription = remember(stream) { stream.getDisplayDescription() }
+    // "4K · DV · Atmos · NL · ⚡": the release name at a glance.
+    val quickLabels = remember(stream) { com.nuvio.tv.core.streams.StreamQuickFacts.of(stream).labels.joinToString("  ·  ") }
     val hasBadges = stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null) || reserveBadgeSpace
     val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
     val hasGradientFocusRing = NuvioTheme.palette.focusRingGradient.size > 1
@@ -1553,6 +1608,15 @@ private fun StreamCard(
                             maxLines = 1
                         )
                     }
+                }
+
+                if (quickLabels.isNotEmpty()) {
+                    Text(
+                        text = quickLabels,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = NuvioTheme.colors.TextPrimary.copy(alpha = 0.85f),
+                        maxLines = 1
+                    )
                 }
 
                 streamDescription?.let { description ->

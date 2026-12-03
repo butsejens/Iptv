@@ -176,7 +176,11 @@ class StreamScreenViewModel @Inject constructor(
     val downloadMode: Boolean = savedStateHandle.get<String>("downloadMode") == "true"
     private val manualSelection: Boolean = downloadMode ||
         savedStateHandle.get<String>("manualSelection") == "true"
-    private val streamCacheKey: String = "${contentType.lowercase()}|$videoId"
+    // A link saved under another episode order points at a different file: keep them apart.
+    private val streamCacheKey: String = "${contentType.lowercase()}|$videoId" +
+        (com.nuvio.tv.core.episodeorder.EpisodeOrderMapping.seriesKey(videoId)
+            ?.let { com.nuvio.tv.core.episodeorder.EpisodeOrders.chosen(context).value[it]?.groupId }
+            ?.let { "|order=$it" } ?: "")
     private val partyKey: String = com.nuvio.tv.core.party.partyMediaKey(
         metaType = contentType,
         metaId = contentId ?: videoId.substringBefore(":"),
