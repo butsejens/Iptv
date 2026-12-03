@@ -75,18 +75,22 @@ internal fun EpisodeOrderDialog(seriesKey: String, onDismiss: () -> Unit) {
             Text(stringResource(R.string.episode_order_loading))
             return@NuvioDialog
         }
+        // Focus starts on the order in use, so OK by accident changes nothing.
+        val currentListed = current != null && loaded.any { it.groupId == current.groupId }
         OrderButton(
             label = stringResource(R.string.episode_order_default),
             selected = current == null,
             enabled = !busy,
-            modifier = Modifier.focusRequester(focusRequester),
+            modifier = if (!currentListed) Modifier.focusRequester(focusRequester) else Modifier,
             onClick = { pick(null) }
         )
         loaded.forEach { option ->
+            val selected = current?.groupId == option.groupId
             OrderButton(
                 label = option.name + " · " + stringResource(R.string.episode_order_count, option.episodeCount),
-                selected = current?.groupId == option.groupId,
+                selected = selected,
                 enabled = !busy,
+                modifier = if (selected) Modifier.focusRequester(focusRequester) else Modifier,
                 onClick = { pick(option) }
             )
         }

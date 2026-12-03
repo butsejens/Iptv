@@ -21,14 +21,21 @@ jobs:
         with:
           go-version-file: vpn-android/native/go.mod
           cache-dependency-path: vpn-android/native/go.sum
-      - name: Add TMDB key
+      - name: Add app keys
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          NUVIO_BACKEND_URL: ${{ secrets.NUVIO_BACKEND_URL }}
+          NUVIO_BACKEND_KEY: ${{ secrets.NUVIO_BACKEND_KEY }}
         run: |
           if [ -n "$TMDB_API_KEY" ]; then
             printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY" >> local.properties
           else
             echo "::warning::TMDB_API_KEY secret is not set: TMDB features, including episode order, stay off"
+          fi
+          if [ -n "$NUVIO_BACKEND_URL" ] && [ -n "$NUVIO_BACKEND_KEY" ]; then
+            printf 'NUVIO_SUPABASE_URL=%s\nNUVIO_SUPABASE_ANON_KEY=%s\n' "${NUVIO_BACKEND_URL%/}" "$NUVIO_BACKEND_KEY" >> local.properties
+          else
+            echo "::warning::NUVIO_BACKEND_URL / NUVIO_BACKEND_KEY secrets are not set: signing in to a Nuvio account won't work"
           fi
       - name: Build universal TV APK
         env:
