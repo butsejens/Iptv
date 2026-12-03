@@ -77,9 +77,11 @@ class StreamRepositoryImpl @Inject constructor(
     private val streamSearchSessions = StreamSearchSessionCache(networkGeneration = { networkRecovery.generation.value })
     override val sourceNetworkRecovery: Flow<Long> get() = networkRecovery.generation
 
-    override suspend fun needsSourceRecovery(type: String, videoId: String, season: Int?, episode: Int?, priorityBingeGroup: String?): Boolean =
-        streamSearchSessions.needsRecovery(buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode,
-            priorityBingeGroup = priorityBingeGroup))
+    override suspend fun needsSourceRecovery(type: String, videoId: String, season: Int?, episode: Int?, priorityBingeGroup: String?): Boolean {
+        val request = ordered(videoId, season, episode)
+        return streamSearchSessions.needsRecovery(buildStreamSearchRequestKey(captureSourceConfiguration(), type, request.videoId,
+            request.season, request.episode, priorityBingeGroup = priorityBingeGroup))
+    }
     private val localPluginSearchPaused = MutableStateFlow(false)
 
     override fun setLocalPluginSearchPaused(paused: Boolean) {
@@ -108,7 +110,27 @@ class StreamRepositoryImpl @Inject constructor(
         val usenetSources: UsenetSourceConfiguration
     )
 
+    // The series' chosen episode order (DVD, production…) only changes what the addons are asked for.
+    private fun ordered(videoId: String, season: Int?, episode: Int?) =
+        com.nuvio.tv.core.episodeorder.EpisodeOrders.apply(context, videoId, season, episode)
+
     override fun getStreamsFromAllAddons(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        forceRefresh: Boolean,
+        priorityBingeGroup: String?,
+        preferredPluginOnly: Boolean,
+        continuePluginOnly: Boolean,
+        contentId: String?
+    ): Flow<NetworkResult<List<AddonStreams>>> {
+        val request = ordered(videoId, season, episode)
+        return streamsFromAllAddons(type, request.videoId, request.season, request.episode, forceRefresh,
+            priorityBingeGroup, preferredPluginOnly, continuePluginOnly, contentId)
+    }
+
+    private fun streamsFromAllAddons(
         type: String,
         videoId: String,
         season: Int?,
@@ -174,9 +196,12 @@ class StreamRepositoryImpl @Inject constructor(
         videoId: String,
         season: Int?,
         episode: Int?
-    ): List<AddonStreams>? = streamSearchSessions.peek(
-        buildStreamSearchRequestKey(captureSourceConfiguration(), type, videoId, season, episode)
-    )
+    ): List<AddonStreams>? {
+        val request = ordered(videoId, season, episode)
+        return streamSearchSessions.peek(
+            buildStreamSearchRequestKey(captureSourceConfiguration(), type, request.videoId, request.season, request.episode)
+        )
+    }
 
     private fun buildStreamSearchRequestKey(
         sourceConfiguration: StreamSourceConfigurationSnapshot,

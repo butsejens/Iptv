@@ -21,6 +21,15 @@ jobs:
         with:
           go-version-file: vpn-android/native/go.mod
           cache-dependency-path: vpn-android/native/go.sum
+      - name: Add TMDB key
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -n "$TMDB_API_KEY" ]; then
+            printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY" >> local.properties
+          else
+            echo "::warning::TMDB_API_KEY secret is not set: TMDB features, including episode order, stay off"
+          fi
       - name: Build universal TV APK
         env:
           NUVIO_RELEASE_STORE_FILE: ${{ github.workspace }}/keystore/livetv-fork.jks

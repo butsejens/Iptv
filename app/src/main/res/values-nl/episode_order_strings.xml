@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="episode_order_title">Afleveringsvolgorde</string>
+    <string name="episode_order_subtitle">Bronnen worden gezocht met de nummers van deze volgorde. Bekeken en voortgang blijven bij de originele afleveringen.</string>
+    <string name="episode_order_current">Afleveringsvolgorde: %1$s</string>
+    <string name="episode_order_default">Standaard (uitzending)</string>
+    <string name="episode_order_loading">Volgordes opzoeken…</string>
+    <string name="episode_order_none">TMDB heeft geen andere volgordes voor deze serie.</string>
+    <string name="episode_order_failed">Die volgorde kon niet geladen worden. Probeer later opnieuw.</string>
+    <string name="episode_order_count">%1$d afleveringen</string>
+</resources>
